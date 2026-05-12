@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 380" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="rtnarr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#333"/>
+    </marker>
+  </defs>
+
+  <!-- title -->
+  <text x="380" y="22" text-anchor="middle" font-size="16" font-weight="600" fill="#222">
+    RTN quantization · each output column gets its own integer scale
+  </text>
+  <text x="380" y="42" text-anchor="middle" font-size="11" fill="#666" font-style="italic">
+    INT3 codes [−4, +3] · s = max|W| / 4 · code = clip(round(W / s), −4, +3)
+  </text>
+
+  <!-- ===== X (activation) column ===== -->
+  <g transform="translate(50, 70)">
+    <text x="18" y="14" text-anchor="middle" font-size="11" font-weight="600" fill="#333">X</text>
+    <text x="18" y="27" text-anchor="middle" font-size="9" fill="#666" font-style="italic">activation</text>
+
+    <!-- cells -->
+    <rect x="0"  y="36"  width="36" height="28" fill="#ffffff" stroke="#888"/>
+    <text x="18" y="55" text-anchor="middle" font-size="12">1</text>
+
+    <rect x="0"  y="64"  width="36" height="28" fill="#ffd5d5" stroke="#922b21" stroke-width="1.5"/>
+    <text x="18" y="83" text-anchor="middle" font-size="12" font-weight="700" fill="#922b21">10</text>
+
+    <rect x="0"  y="92"  width="36" height="28" fill="#ffffff" stroke="#888"/>
+    <text x="18" y="111" text-anchor="middle" font-size="12">1</text>
+
+    <rect x="0"  y="120" width="36" height="28" fill="#ffffff" stroke="#888"/>
+    <text x="18" y="139" text-anchor="middle" font-size="12">1</text>
+
+    <!-- row labels -->
+    <text x="44" y="55"  font-size="9" fill="#666">j=0</text>
+    <text x="44" y="83"  font-size="9" font-weight="700" fill="#922b21">j=1</text>
+    <text x="44" y="111" font-size="9" fill="#666">j=2</text>
+    <text x="44" y="139" font-size="9" fill="#666">j=3</text>
+  </g>
+
+  <!-- multiplication symbol -->
+  <text x="135" y="158" font-size="22" font-weight="600" fill="#333">·</text>
+
+  <!-- ===== W matrix ===== -->
+  <g transform="translate(155, 70)">
+    <text x="60" y="14" text-anchor="middle" font-size="11" font-weight="600" fill="#333">W (BF16 weights)</text>
+
+    <!-- column headers -->
+    <text x="30" y="30" text-anchor="middle" font-size="9" fill="#1f6feb" font-weight="600">col 0</text>
+    <text x="90" y="30" text-anchor="middle" font-size="9" fill="#a23ab5" font-weight="600">col 1</text>
+
+    <!-- column backgrounds -->
+    <rect x="0"  y="36" width="60" height="112" fill="#e8f1fc" stroke="#1f6feb" stroke-width="1.5"/>
+    <rect x="60" y="36" width="60" height="112" fill="#f5e8fb" stroke="#a23ab5" stroke-width="1.5"/>
+
+    <!-- row separators -->
+    <line x1="0" y1="64"  x2="120" y2="64"  stroke="#bbb" stroke-width="0.5"/>
+    <line x1="0" y1="92"  x2="120" y2="92"  stroke="#bbb" stroke-width="0.5"/>
+    <line x1="0" y1="120" x2="120" y2="120" stroke="#bbb" stroke-width="0.5"/>
+
+    <!-- salient row highlight -->
+    <rect x="0" y="64" width="120" height="28" fill="#fff5d6" fill-opacity="0.55" stroke="#d4a017" stroke-width="1.2"/>
+
+    <!-- values -->
+    <text x="30" y="55"  text-anchor="middle" font-size="12">1.0</text>
+    <text x="90" y="55"  text-anchor="middle" font-size="12">0.8</text>
+    <text x="30" y="83"  text-anchor="middle" font-size="12" font-weight="700">0.2</text>
+    <text x="90" y="83"  text-anchor="middle" font-size="12" font-weight="700">0.1</text>
+    <text x="30" y="111" text-anchor="middle" font-size="12">−0.8</text>
+    <text x="90" y="111" text-anchor="middle" font-size="12">−0.4</text>
+    <text x="30" y="139" text-anchor="middle" font-size="12">0.5</text>
+    <text x="90" y="139" text-anchor="middle" font-size="12">0.3</text>
+  </g>
+
+  <!-- dashed link from X[j=1] to W row 1 -->
+  <path d="M 95 153 Q 130 158 155 148" stroke="#922b21" stroke-width="1.2" fill="none" stroke-dasharray="4 2"/>
+  <text x="125" y="138" font-size="9" fill="#922b21" font-style="italic">salient row</text>
+
+  <!-- arrow to Q(W) -->
+  <g transform="translate(295, 153)">
+    <line x1="0" y1="0" x2="100" y2="0" stroke="#333" stroke-width="2" marker-end="url(#rtnarr)"/>
+    <text x="50" y="-14" text-anchor="middle" font-size="11" font-weight="600">per-column</text>
+    <text x="50" y="-2"  text-anchor="middle" font-size="11" font-weight="600">quantize</text>
+    <text x="50" y="16" text-anchor="middle" font-size="9" fill="#666" font-style="italic">scales below</text>
+  </g>
+
+  <!-- ===== Q(W) matrix ===== -->
+  <g transform="translate(415, 70)">
+    <text x="60" y="14" text-anchor="middle" font-size="11" font-weight="600" fill="#333">Q(W) — INT3 codes</text>
+
+    <text x="30" y="30" text-anchor="middle" font-size="9" fill="#1f6feb" font-weight="600">col 0</text>
+    <text x="90" y="30" text-anchor="middle" font-size="9" fill="#a23ab5" font-weight="600">col 1</text>
+
+    <rect x="0"  y="36" width="60" height="112" fill="#e8f1fc" stroke="#1f6feb" stroke-width="1.5"/>
+    <rect x="60" y="36" width="60" height="112" fill="#f5e8fb" stroke="#a23ab5" stroke-width="1.5"/>
+
+    <line x1="0" y1="64"  x2="120" y2="64"  stroke="#bbb" stroke-width="0.5"/>
+    <line x1="0" y1="92"  x2="120" y2="92"  stroke="#bbb" stroke-width="0.5"/>
+    <line x1="0" y1="120" x2="120" y2="120" stroke="#bbb" stroke-width="0.5"/>
+
+    <rect x="0" y="64" width="120" height="28" fill="#fff5d6" fill-opacity="0.55" stroke="#d4a017" stroke-width="1.2"/>
+
+    <!-- codes -->
+    <text x="30" y="55"  text-anchor="middle" font-size="12">+3</text>
+    <text x="90" y="55"  text-anchor="middle" font-size="12">+3</text>
+    <text x="30" y="83"  text-anchor="middle" font-size="12" font-weight="700">+1</text>
+    <text x="90" y="83"  text-anchor="middle" font-size="12" font-weight="700">+1</text>
+    <text x="30" y="111" text-anchor="middle" font-size="12">−3</text>
+    <text x="90" y="111" text-anchor="middle" font-size="12">−2</text>
+    <text x="30" y="139" text-anchor="middle" font-size="12">+2</text>
+    <text x="90" y="139" text-anchor="middle" font-size="12">+2</text>
+
+    <!-- clip annotation -->
+    <text x="128" y="58" font-size="9" fill="#922b21" font-style="italic">(clipped from +4)</text>
+  </g>
+
+  <!-- ===== Per-column scale boxes (below W matrix) ===== -->
+  <g transform="translate(155, 230)">
+    <text x="60" y="0" text-anchor="middle" font-size="11" font-weight="600" fill="#333">
+      Per-column scale calculation
+    </text>
+
+    <!-- col 0 scale box -->
+    <rect x="0" y="10" width="60" height="80" fill="#e8f1fc" stroke="#1f6feb" stroke-width="1" rx="4"/>
+    <text x="30" y="28" text-anchor="middle" font-size="10" fill="#1f6feb" font-weight="700">col 0</text>
+    <text x="30" y="46" text-anchor="middle" font-size="10">max|W| = 1.0</text>
+    <text x="30" y="62" text-anchor="middle" font-size="10" fill="#666">↓ ÷ 4</text>
+    <text x="30" y="82" text-anchor="middle" font-size="12" font-weight="700">s = 0.25</text>
+
+    <!-- col 1 scale box -->
+    <rect x="60" y="10" width="60" height="80" fill="#f5e8fb" stroke="#a23ab5" stroke-width="1" rx="4"/>
+    <text x="90" y="28" text-anchor="middle" font-size="10" fill="#a23ab5" font-weight="700">col 1</text>
+    <text x="90" y="46" text-anchor="middle" font-size="10">max|W| = 0.8</text>
+    <text x="90" y="62" text-anchor="middle" font-size="10" fill="#666">↓ ÷ 4</text>
+    <text x="90" y="82" text-anchor="middle" font-size="12" font-weight="700">s = 0.20</text>
+  </g>
+
+  <!-- side annotation explaining why row 1 is salient -->
+  <g transform="translate(330, 240)">
+    <text x="0" y="0" font-size="10" fill="#922b21" font-weight="600">Salient row j=1:</text>
+    <text x="0" y="16" font-size="10" fill="#444">  its weights get multiplied by the</text>
+    <text x="0" y="30" font-size="10" fill="#444">  large activation X[1]=10 on every token,</text>
+    <text x="0" y="44" font-size="10" fill="#444">  so its rounding error dominates the output.</text>
+    <text x="0" y="62" font-size="10" fill="#444">But RTN treats it the same as every other row —</text>
+    <text x="0" y="76" font-size="10" fill="#444">the column scales are set by max|W| alone, ignoring X.</text>
+  </g>
+
+  <!-- footer -->
+  <text x="380" y="362" text-anchor="middle" font-size="11" fill="#444" font-style="italic">
+    The two columns are quantized independently — col 0's scale and col 1's scale are computed separately and never interact.
+  </text>
+</svg>

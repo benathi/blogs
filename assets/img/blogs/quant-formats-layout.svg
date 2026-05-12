@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif">
+  <defs>
+    <pattern id="hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
+      <line x1="0" y1="0" x2="0" y2="6" stroke="#cfd8dc" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <text x="410" y="28" text-anchor="middle" font-size="18" font-weight="600" fill="#222">
+    Same 16 weights, four storage formats
+  </text>
+  <text x="410" y="48" text-anchor="middle" font-size="12" fill="#666" font-style="italic">
+    box widths roughly proportional to bits per element · scale metadata on the right
+  </text>
+
+  <!-- ===== BF16 row ===== -->
+  <g transform="translate(40,80)">
+    <text x="0" y="0" font-size="13" font-weight="600" fill="#1f6feb">BF16 — baseline</text>
+    <text x="0" y="16" font-size="11" fill="#555">1 sign · 8 exp · 7 mantissa = 16 bits/value · no scale</text>
+    <g transform="translate(0,28)">
+      <!-- 16 boxes, 32 px wide each, 22 high -->
+      <g fill="#e6f0ff" stroke="#1f6feb">
+        <rect x="0"   y="0" width="32" height="22"/>
+        <rect x="32"  y="0" width="32" height="22"/>
+        <rect x="64"  y="0" width="32" height="22"/>
+        <rect x="96"  y="0" width="32" height="22"/>
+        <rect x="128" y="0" width="32" height="22"/>
+        <rect x="160" y="0" width="32" height="22"/>
+        <rect x="192" y="0" width="32" height="22"/>
+        <rect x="224" y="0" width="32" height="22"/>
+        <rect x="256" y="0" width="32" height="22"/>
+        <rect x="288" y="0" width="32" height="22"/>
+        <rect x="320" y="0" width="32" height="22"/>
+        <rect x="352" y="0" width="32" height="22"/>
+        <rect x="384" y="0" width="32" height="22"/>
+        <rect x="416" y="0" width="32" height="22"/>
+        <rect x="448" y="0" width="32" height="22"/>
+        <rect x="480" y="0" width="32" height="22"/>
+      </g>
+      <text x="256" y="38" text-anchor="middle" font-size="11" fill="#555">16 × 16-bit values = 32 bytes</text>
+    </g>
+    <text x="640" y="38" font-size="13" font-weight="600" fill="#222" font-family="ui-monospace, Menlo, monospace">16.0 b/w</text>
+  </g>
+
+  <!-- ===== FP8 row ===== -->
+  <g transform="translate(40,180)">
+    <text x="0" y="0" font-size="13" font-weight="600" fill="#3a7d44">FP8 (E4M3) — per-tensor scale</text>
+    <text x="0" y="16" font-size="11" fill="#555">1 sign · 4 exp · 3 mantissa = 8 bits/value · one FP32 scale per tensor</text>
+    <g transform="translate(0,28)">
+      <!-- 16 boxes, 16 px wide each (half of BF16), 22 high -->
+      <g fill="#e6f4e9" stroke="#3a7d44">
+        <rect x="0"   y="0" width="16" height="22"/>
+        <rect x="16"  y="0" width="16" height="22"/>
+        <rect x="32"  y="0" width="16" height="22"/>
+        <rect x="48"  y="0" width="16" height="22"/>
+        <rect x="64"  y="0" width="16" height="22"/>
+        <rect x="80"  y="0" width="16" height="22"/>
+        <rect x="96"  y="0" width="16" height="22"/>
+        <rect x="112" y="0" width="16" height="22"/>
+        <rect x="128" y="0" width="16" height="22"/>
+        <rect x="144" y="0" width="16" height="22"/>
+        <rect x="160" y="0" width="16" height="22"/>
+        <rect x="176" y="0" width="16" height="22"/>
+        <rect x="192" y="0" width="16" height="22"/>
+        <rect x="208" y="0" width="16" height="22"/>
+        <rect x="224" y="0" width="16" height="22"/>
+        <rect x="240" y="0" width="16" height="22"/>
+      </g>
+      <!-- per-tensor FP32 scale, 64 px wide (32 bits × 2 px) -->
+      <rect x="280" y="0" width="64" height="22" fill="#fff3cd" stroke="#b58900"/>
+      <text x="312" y="15" text-anchor="middle" font-size="10" fill="#7a5800">FP32 scale</text>
+
+      <text x="128" y="38" text-anchor="middle" font-size="11" fill="#555">16 × 8-bit values</text>
+      <text x="312" y="38" text-anchor="middle" font-size="11" fill="#7a5800">+ 1 tensor scale</text>
+    </g>
+    <text x="640" y="38" font-size="13" font-weight="600" fill="#222" font-family="ui-monospace, Menlo, monospace">~8.06 b/w</text>
+  </g>
+
+  <!-- ===== INT4 row ===== -->
+  <g transform="translate(40,280)">
+    <text x="0" y="0" font-size="13" font-weight="600" fill="#a23ab5">INT4 grouped — FP16 scale per 128</text>
+    <text x="0" y="16" font-size="11" fill="#555">signed 4-bit integer · group-wise scale (this row is a 16-element fragment of a 128 group)</text>
+    <g transform="translate(0,28)">
+      <!-- 16 boxes, 8 px wide each (quarter of BF16), 22 high -->
+      <g fill="#f5e6fb" stroke="#a23ab5">
+        <rect x="0"   y="0" width="8" height="22"/>
+        <rect x="8"   y="0" width="8" height="22"/>
+        <rect x="16"  y="0" width="8" height="22"/>
+        <rect x="24"  y="0" width="8" height="22"/>
+        <rect x="32"  y="0" width="8" height="22"/>
+        <rect x="40"  y="0" width="8" height="22"/>
+        <rect x="48"  y="0" width="8" height="22"/>
+        <rect x="56"  y="0" width="8" height="22"/>
+        <rect x="64"  y="0" width="8" height="22"/>
+        <rect x="72"  y="0" width="8" height="22"/>
+        <rect x="80"  y="0" width="8" height="22"/>
+        <rect x="88"  y="0" width="8" height="22"/>
+        <rect x="96"  y="0" width="8" height="22"/>
+        <rect x="104" y="0" width="8" height="22"/>
+        <rect x="112" y="0" width="8" height="22"/>
+        <rect x="120" y="0" width="8" height="22"/>
+      </g>
+      <!-- group scale (FP16, 32 px wide, with hatch since shared across group of 128) -->
+      <rect x="156" y="0" width="32" height="22" fill="#fff3cd" stroke="#b58900"/>
+      <rect x="156" y="0" width="32" height="22" fill="url(#hatch)"/>
+      <text x="172" y="15" text-anchor="middle" font-size="10" fill="#7a5800">FP16</text>
+
+      <text x="64"  y="38" text-anchor="middle" font-size="11" fill="#555">16 × 4-bit values</text>
+      <text x="172" y="38" text-anchor="middle" font-size="11" fill="#7a5800">scale (1 per 128)</text>
+    </g>
+    <text x="640" y="38" font-size="13" font-weight="600" fill="#222" font-family="ui-monospace, Menlo, monospace">~4.125 b/w</text>
+  </g>
+
+  <!-- ===== NVFP4 row ===== -->
+  <g transform="translate(40,380)">
+    <text x="0" y="0" font-size="13" font-weight="600" fill="#c0392b">NVFP4 (E2M1) — two-level scaling</text>
+    <text x="0" y="16" font-size="11" fill="#555">1 sign · 2 exp · 1 mantissa = 4 bits/value · per-block FP8 scale (every 16) · per-tensor FP32 scale</text>
+    <g transform="translate(0,28)">
+      <!-- 16 boxes, 8 px wide each, 22 high -->
+      <g fill="#fde2dd" stroke="#c0392b">
+        <rect x="0"   y="0" width="8" height="22"/>
+        <rect x="8"   y="0" width="8" height="22"/>
+        <rect x="16"  y="0" width="8" height="22"/>
+        <rect x="24"  y="0" width="8" height="22"/>
+        <rect x="32"  y="0" width="8" height="22"/>
+        <rect x="40"  y="0" width="8" height="22"/>
+        <rect x="48"  y="0" width="8" height="22"/>
+        <rect x="56"  y="0" width="8" height="22"/>
+        <rect x="64"  y="0" width="8" height="22"/>
+        <rect x="72"  y="0" width="8" height="22"/>
+        <rect x="80"  y="0" width="8" height="22"/>
+        <rect x="88"  y="0" width="8" height="22"/>
+        <rect x="96"  y="0" width="8" height="22"/>
+        <rect x="104" y="0" width="8" height="22"/>
+        <rect x="112" y="0" width="8" height="22"/>
+        <rect x="120" y="0" width="8" height="22"/>
+      </g>
+      <!-- block scale FP8, 16 px wide, no hatch (1 per 16 = 1 for our block) -->
+      <rect x="156" y="0" width="16" height="22" fill="#fff3cd" stroke="#b58900"/>
+      <text x="164" y="15" text-anchor="middle" font-size="10" fill="#7a5800">FP8</text>
+      <!-- tensor scale FP32, 64 px wide, with hatch (shared across whole tensor) -->
+      <rect x="188" y="0" width="64" height="22" fill="#fde2c0" stroke="#b58900"/>
+      <rect x="188" y="0" width="64" height="22" fill="url(#hatch)"/>
+      <text x="220" y="15" text-anchor="middle" font-size="10" fill="#7a5800">FP32 (per tensor)</text>
+
+      <text x="64"  y="38" text-anchor="middle" font-size="11" fill="#555">16 × 4-bit values</text>
+      <text x="164" y="38" text-anchor="middle" font-size="11" fill="#7a5800">block scale</text>
+      <text x="220" y="50" text-anchor="middle" font-size="11" fill="#7a5800">tensor scale</text>
+    </g>
+    <text x="640" y="38" font-size="13" font-weight="600" fill="#222" font-family="ui-monospace, Menlo, monospace">~4.5 b/w</text>
+  </g>
+
+  <!-- footer note -->
+  <text x="410" y="468" text-anchor="middle" font-size="11" fill="#888" font-style="italic">
+    each step strips bits per element · buys back range with metadata at coarser granularity
+  </text>
+</svg>

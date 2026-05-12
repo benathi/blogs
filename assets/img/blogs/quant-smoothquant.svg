@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 380" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="qarr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#333"/>
+    </marker>
+  </defs>
+
+  <text x="410" y="26" text-anchor="middle" font-size="18" font-weight="600" fill="#222">
+    SmoothQuant — same matmul, redistributed difficulty
+  </text>
+  <text x="410" y="46" text-anchor="middle" font-size="13" fill="#444" font-style="italic">
+    Y = X · W = (X · diag(s)⁻¹) · (diag(s) · W)
+  </text>
+
+  <!-- ===== LEFT: BEFORE ===== -->
+  <g transform="translate(0,80)">
+    <text x="180" y="0" text-anchor="middle" font-size="13" font-weight="600" fill="#444">Before — naive W8A8 fails</text>
+
+    <!-- X distribution -->
+    <g transform="translate(40,20)">
+      <text x="60" y="0" text-anchor="middle" font-size="12" font-weight="600" fill="#1f6feb">X (activations)</text>
+      <line x1="0" y1="120" x2="120" y2="120" stroke="#333"/>
+      <!-- short bars -->
+      <g fill="#90a4ae">
+        <rect x="3"   y="110" width="6" height="10"/>
+        <rect x="11"  y="105" width="6" height="15"/>
+        <rect x="19"  y="108" width="6" height="12"/>
+        <rect x="27"  y="102" width="6" height="18"/>
+        <rect x="35"  y="106" width="6" height="14"/>
+      </g>
+      <!-- outlier -->
+      <rect x="43" y="20" width="6" height="100" fill="#e74c3c"/>
+      <g fill="#90a4ae">
+        <rect x="51"  y="108" width="6" height="12"/>
+        <rect x="59"  y="103" width="6" height="17"/>
+        <rect x="67"  y="106" width="6" height="14"/>
+        <rect x="75"  y="100" width="6" height="20"/>
+        <rect x="83"  y="107" width="6" height="13"/>
+      </g>
+      <!-- second outlier -->
+      <rect x="91" y="35" width="6" height="85" fill="#e74c3c"/>
+      <g fill="#90a4ae">
+        <rect x="99"  y="105" width="6" height="15"/>
+        <rect x="107" y="108" width="6" height="12"/>
+        <rect x="115" y="102" width="6" height="18"/>
+      </g>
+      <text x="60" y="138" text-anchor="middle" font-size="10" fill="#444">outliers in 1% of channels</text>
+    </g>
+
+    <!-- W distribution -->
+    <g transform="translate(220,20)">
+      <text x="60" y="0" text-anchor="middle" font-size="12" font-weight="600" fill="#a23ab5">W (weights)</text>
+      <line x1="0" y1="120" x2="120" y2="120" stroke="#333"/>
+      <g fill="#b67dd0">
+        <rect x="3"   y="95"  width="6" height="25"/>
+        <rect x="11"  y="98"  width="6" height="22"/>
+        <rect x="19"  y="92"  width="6" height="28"/>
+        <rect x="27"  y="100" width="6" height="20"/>
+        <rect x="35"  y="96"  width="6" height="24"/>
+        <rect x="43"  y="93"  width="6" height="27"/>
+        <rect x="51"  y="99"  width="6" height="21"/>
+        <rect x="59"  y="91"  width="6" height="29"/>
+        <rect x="67"  y="97"  width="6" height="23"/>
+        <rect x="75"  y="95"  width="6" height="25"/>
+        <rect x="83"  y="100" width="6" height="20"/>
+        <rect x="91"  y="92"  width="6" height="28"/>
+        <rect x="99"  y="96"  width="6" height="24"/>
+        <rect x="107" y="98"  width="6" height="22"/>
+        <rect x="115" y="94"  width="6" height="26"/>
+      </g>
+      <text x="60" y="138" text-anchor="middle" font-size="10" fill="#444">already well-behaved</text>
+    </g>
+
+    <!-- verdict -->
+    <text x="180" y="180" text-anchor="middle" font-size="11" fill="#922b21" font-weight="600">
+      INT8 on X: scale to fit outliers → 99% of channels lose precision
+    </text>
+  </g>
+
+  <!-- ===== ARROW ===== -->
+  <g transform="translate(370,180)">
+    <line x1="0" y1="0" x2="80" y2="0" stroke="#333" stroke-width="1.5" marker-end="url(#qarr)"/>
+    <text x="40" y="-12" text-anchor="middle" font-size="12" fill="#333" font-weight="600">migrate via diag(s)</text>
+    <text x="40" y="20" text-anchor="middle" font-size="10" fill="#666" font-style="italic">offline · folds into prior layer</text>
+  </g>
+
+  <!-- ===== RIGHT: AFTER ===== -->
+  <g transform="translate(460,80)">
+    <text x="180" y="0" text-anchor="middle" font-size="13" font-weight="600" fill="#444">After — both quantize cleanly</text>
+
+    <!-- X distribution (smoothed) -->
+    <g transform="translate(40,20)">
+      <text x="60" y="0" text-anchor="middle" font-size="12" font-weight="600" fill="#1f6feb">X · diag(s)⁻¹</text>
+      <line x1="0" y1="120" x2="120" y2="120" stroke="#333"/>
+      <g fill="#7da6c4">
+        <rect x="3"   y="100" width="6" height="20"/>
+        <rect x="11"  y="95"  width="6" height="25"/>
+        <rect x="19"  y="98"  width="6" height="22"/>
+        <rect x="27"  y="92"  width="6" height="28"/>
+        <rect x="35"  y="96"  width="6" height="24"/>
+        <!-- formerly outlier -->
+        <rect x="43"  y="90"  width="6" height="30"/>
+        <rect x="51"  y="98"  width="6" height="22"/>
+        <rect x="59"  y="93"  width="6" height="27"/>
+        <rect x="67"  y="96"  width="6" height="24"/>
+        <rect x="75"  y="90"  width="6" height="30"/>
+        <rect x="83"  y="97"  width="6" height="23"/>
+        <!-- formerly outlier -->
+        <rect x="91"  y="92"  width="6" height="28"/>
+        <rect x="99"  y="95"  width="6" height="25"/>
+        <rect x="107" y="98"  width="6" height="22"/>
+        <rect x="115" y="92"  width="6" height="28"/>
+      </g>
+      <text x="60" y="138" text-anchor="middle" font-size="10" fill="#444">smooth — INT8 with one scale works</text>
+    </g>
+
+    <!-- W distribution (with absorbed range) -->
+    <g transform="translate(220,20)">
+      <text x="60" y="0" text-anchor="middle" font-size="12" font-weight="600" fill="#a23ab5">diag(s) · W</text>
+      <line x1="0" y1="120" x2="120" y2="120" stroke="#333"/>
+      <g fill="#b67dd0">
+        <rect x="3"   y="95"  width="6" height="25"/>
+        <rect x="11"  y="98"  width="6" height="22"/>
+        <rect x="19"  y="92"  width="6" height="28"/>
+        <rect x="27"  y="100" width="6" height="20"/>
+        <rect x="35"  y="96"  width="6" height="24"/>
+      </g>
+      <!-- bumped column from migrated outlier -->
+      <rect x="43" y="60" width="6" height="60" fill="#9b59b6"/>
+      <g fill="#b67dd0">
+        <rect x="51"  y="99"  width="6" height="21"/>
+        <rect x="59"  y="91"  width="6" height="29"/>
+        <rect x="67"  y="97"  width="6" height="23"/>
+        <rect x="75"  y="95"  width="6" height="25"/>
+        <rect x="83"  y="100" width="6" height="20"/>
+      </g>
+      <!-- second bumped column -->
+      <rect x="91" y="68" width="6" height="52" fill="#9b59b6"/>
+      <g fill="#b67dd0">
+        <rect x="99"  y="96"  width="6" height="24"/>
+        <rect x="107" y="98"  width="6" height="22"/>
+        <rect x="115" y="94"  width="6" height="26"/>
+      </g>
+      <text x="60" y="138" text-anchor="middle" font-size="10" fill="#444">slightly bumped — still INT8-clean</text>
+    </g>
+
+    <!-- verdict -->
+    <text x="180" y="180" text-anchor="middle" font-size="11" fill="#3a7d44" font-weight="600">
+      W8A8 GEMM at full speed · zero runtime overhead
+    </text>
+  </g>
+
+  <!-- footer -->
+  <text x="410" y="362" text-anchor="middle" font-size="11" fill="#888" font-style="italic">
+    s_j = max|X_j|^α · max|W_j|^(α−1) · α controls how much difficulty migrates · α = 0.5 by default
+  </text>
+</svg>

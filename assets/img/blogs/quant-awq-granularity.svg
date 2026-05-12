@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 480" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="awqarr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#333"/>
+    </marker>
+  </defs>
+
+  <!-- Title -->
+  <text x="380" y="28" text-anchor="middle" font-size="17" font-weight="600" fill="#222">
+    Why scaling helps a salient channel
+  </text>
+  <text x="380" y="48" text-anchor="middle" font-size="12" fill="#666" font-style="italic">
+    INT3 grid · 8 bins indexed by codes −4 … +3 · bin width 0.25
+  </text>
+
+  <!-- ========= BEFORE PANEL ========= -->
+  <g transform="translate(0, 78)">
+    <text x="380" y="0" text-anchor="middle" font-size="14" font-weight="600" fill="#922b21">
+      Before scaling — 4 distinct weights, only 2 distinct codes
+    </text>
+
+    <!-- weight value labels (above dots, staggered) -->
+    <text x="446" y="44" text-anchor="middle" font-size="11" fill="#922b21">0.02</text>
+    <text x="466" y="58" text-anchor="middle" font-size="11" fill="#922b21">0.08</text>
+    <text x="485" y="44" text-anchor="middle" font-size="11" fill="#922b21">0.14</text>
+    <text x="504" y="58" text-anchor="middle" font-size="11" fill="#922b21">0.20</text>
+
+    <!-- bin shading (alternating subtle) -->
+    <rect x="80"  y="60" width="80" height="20" fill="#f6f6f6"/>
+    <rect x="160" y="60" width="80" height="20" fill="#ffffff"/>
+    <rect x="240" y="60" width="80" height="20" fill="#f6f6f6"/>
+    <rect x="320" y="60" width="80" height="20" fill="#ffffff"/>
+    <rect x="400" y="60" width="80" height="20" fill="#f6f6f6"/>
+    <rect x="480" y="60" width="80" height="20" fill="#ffffff"/>
+    <rect x="560" y="60" width="80" height="20" fill="#f6f6f6"/>
+    <rect x="640" y="60" width="80" height="20" fill="#ffffff"/>
+
+    <!-- baseline -->
+    <line x1="80" y1="70" x2="720" y2="70" stroke="#333" stroke-width="1.5"/>
+
+    <!-- bin boundary tick marks -->
+    <line x1="80"  y1="58" x2="80"  y2="82" stroke="#666"/>
+    <line x1="160" y1="58" x2="160" y2="82" stroke="#666"/>
+    <line x1="240" y1="58" x2="240" y2="82" stroke="#666"/>
+    <line x1="320" y1="58" x2="320" y2="82" stroke="#666"/>
+    <line x1="400" y1="58" x2="400" y2="82" stroke="#666"/>
+    <line x1="480" y1="58" x2="480" y2="82" stroke="#666"/>
+    <line x1="560" y1="58" x2="560" y2="82" stroke="#666"/>
+    <line x1="640" y1="58" x2="640" y2="82" stroke="#666"/>
+    <line x1="720" y1="58" x2="720" y2="82" stroke="#666"/>
+
+    <!-- bin code labels -->
+    <text x="120" y="98" text-anchor="middle" font-size="11" fill="#333" font-weight="600">−4</text>
+    <text x="200" y="98" text-anchor="middle" font-size="11" fill="#333" font-weight="600">−3</text>
+    <text x="280" y="98" text-anchor="middle" font-size="11" fill="#333" font-weight="600">−2</text>
+    <text x="360" y="98" text-anchor="middle" font-size="11" fill="#333" font-weight="600">−1</text>
+    <text x="440" y="98" text-anchor="middle" font-size="11" fill="#333" font-weight="600">0</text>
+    <text x="520" y="98" text-anchor="middle" font-size="11" fill="#333" font-weight="600">+1</text>
+    <text x="600" y="98" text-anchor="middle" font-size="11" fill="#333" font-weight="600">+2</text>
+    <text x="680" y="98" text-anchor="middle" font-size="11" fill="#333" font-weight="600">+3</text>
+
+    <!-- dequant value labels -->
+    <text x="120" y="114" text-anchor="middle" font-size="10" fill="#888">−1.0</text>
+    <text x="200" y="114" text-anchor="middle" font-size="10" fill="#888">−0.75</text>
+    <text x="280" y="114" text-anchor="middle" font-size="10" fill="#888">−0.5</text>
+    <text x="360" y="114" text-anchor="middle" font-size="10" fill="#888">−0.25</text>
+    <text x="440" y="114" text-anchor="middle" font-size="10" fill="#888">0</text>
+    <text x="520" y="114" text-anchor="middle" font-size="10" fill="#888">0.25</text>
+    <text x="600" y="114" text-anchor="middle" font-size="10" fill="#888">0.5</text>
+    <text x="680" y="114" text-anchor="middle" font-size="10" fill="#888">0.75</text>
+
+    <!-- left-side axis legends -->
+    <text x="74" y="98" text-anchor="end" font-size="10" fill="#666" font-style="italic">code</text>
+    <text x="74" y="114" text-anchor="end" font-size="10" fill="#666" font-style="italic">dequant</text>
+
+    <!-- 4 red weight dots -->
+    <circle cx="446" cy="70" r="5" fill="#e74c3c" stroke="#922b21" stroke-width="1"/>
+    <circle cx="466" cy="70" r="5" fill="#e74c3c" stroke="#922b21" stroke-width="1"/>
+    <circle cx="485" cy="70" r="5" fill="#e74c3c" stroke="#922b21" stroke-width="1"/>
+    <circle cx="504" cy="70" r="5" fill="#e74c3c" stroke="#922b21" stroke-width="1"/>
+
+    <!-- caption -->
+    <text x="380" y="146" text-anchor="middle" font-size="11" fill="#444" font-style="italic">
+      0.02 and 0.08 both round to code 0 · 0.14 and 0.20 both round to code +1 · indistinguishable after dequantization
+    </text>
+  </g>
+
+  <!-- ========= scaling arrow ========= -->
+  <g transform="translate(380, 248)">
+    <line x1="0" y1="-12" x2="0" y2="28" stroke="#333" stroke-width="2" marker-end="url(#awqarr)"/>
+    <text x="14" y="0" font-size="12" fill="#222" font-weight="600">scale weights × 4</text>
+    <text x="14" y="18" font-size="12" fill="#222" font-weight="600">scale activation column ÷ 4</text>
+    <text x="14" y="34" font-size="10" fill="#666" font-style="italic">(X · W product unchanged)</text>
+  </g>
+
+  <!-- ========= AFTER PANEL ========= -->
+  <g transform="translate(0, 308)">
+    <text x="380" y="0" text-anchor="middle" font-size="14" font-weight="600" fill="#1c5530">
+      After scaling × 4 — 4 distinct weights, 4 distinct codes
+    </text>
+
+    <!-- weight value labels (above dots, single row) -->
+    <text x="466" y="44" text-anchor="middle" font-size="11" fill="#1c5530">0.08</text>
+    <text x="542" y="44" text-anchor="middle" font-size="11" fill="#1c5530">0.32</text>
+    <text x="619" y="44" text-anchor="middle" font-size="11" fill="#1c5530">0.56</text>
+    <text x="696" y="44" text-anchor="middle" font-size="11" fill="#1c5530">0.80</text>
+
+    <!-- bin shading -->
+    <rect x="80"  y="60" width="80" height="20" fill="#f6f6f6"/>
+    <rect x="160" y="60" width="80" height="20" fill="#ffffff"/>
+    <rect x="240" y="60" width="80" height="20" fill="#f6f6f6"/>
+    <rect x="320" y="60" width="80" height="20" fill="#ffffff"/>
+    <rect x="400" y="60" width="80" height="20" fill="#f6f6f6"/>
+    <rect x="480" y="60" width="80" height="20" fill="#ffffff"/>
+    <rect x="560" y="60" width="80" height="20" fill="#f6f6f6"/>
+    <rect x="640" y="60" width="80" height="20" fill="#ffffff"/>
+
+    <!-- baseline -->
+    <line x1="80" y1="70" x2="720" y2="70" stroke="#333" stroke-width="1.5"/>
+
+    <!-- bin boundary ticks -->
+    <line x1="80"  y1="58" x2="80"  y2="82" stroke="#666"/>
+    <line x1="160" y1="58" x2="160" y2="82" stroke="#666"/>
+    <line x1="240" y1="58" x2="240" y2="82" stroke="#666"/>
+    <line x1="320" y1="58" x2="320" y2="82" stroke="#666"/>
+    <line x1="400" y1="58" x2="400" y2="82" stroke="#666"/>
+    <line x1="480" y1="58" x2="480" y2="82" stroke="#666"/>
+    <line x1="560" y1="58" x2="560" y2="82" stroke="#666"/>
+    <line x1="640" y1="58" x2="640" y2="82" stroke="#666"/>
+    <line x1="720" y1="58" x2="720" y2="82" stroke="#666"/>
+
+    <!-- bin code labels -->
+    <text x="120" y="98" text-anchor="middle" font-size="11" fill="#333" font-weight="600">−4</text>
+    <text x="200" y="98" text-anchor="middle" font-size="11" fill="#333" font-weight="600">−3</text>
+    <text x="280" y="98" text-anchor="middle" font-size="11" fill="#333" font-weight="600">−2</text>
+    <text x="360" y="98" text-anchor="middle" font-size="11" fill="#333" font-weight="600">−1</text>
+    <text x="440" y="98" text-anchor="middle" font-size="11" fill="#333" font-weight="600">0</text>
+    <text x="520" y="98" text-anchor="middle" font-size="11" fill="#333" font-weight="600">+1</text>
+    <text x="600" y="98" text-anchor="middle" font-size="11" fill="#333" font-weight="600">+2</text>
+    <text x="680" y="98" text-anchor="middle" font-size="11" fill="#333" font-weight="600">+3</text>
+
+    <!-- dequant value labels -->
+    <text x="120" y="114" text-anchor="middle" font-size="10" fill="#888">−1.0</text>
+    <text x="200" y="114" text-anchor="middle" font-size="10" fill="#888">−0.75</text>
+    <text x="280" y="114" text-anchor="middle" font-size="10" fill="#888">−0.5</text>
+    <text x="360" y="114" text-anchor="middle" font-size="10" fill="#888">−0.25</text>
+    <text x="440" y="114" text-anchor="middle" font-size="10" fill="#888">0</text>
+    <text x="520" y="114" text-anchor="middle" font-size="10" fill="#888">0.25</text>
+    <text x="600" y="114" text-anchor="middle" font-size="10" fill="#888">0.5</text>
+    <text x="680" y="114" text-anchor="middle" font-size="10" fill="#888">0.75</text>
+
+    <!-- left-side axis legends -->
+    <text x="74" y="98" text-anchor="end" font-size="10" fill="#666" font-style="italic">code</text>
+    <text x="74" y="114" text-anchor="end" font-size="10" fill="#666" font-style="italic">dequant</text>
+
+    <!-- 4 green weight dots (with reference rings under to highlight their bin) -->
+    <circle cx="466" cy="70" r="5" fill="#3a7d44" stroke="#1c5530" stroke-width="1"/>
+    <circle cx="542" cy="70" r="5" fill="#3a7d44" stroke="#1c5530" stroke-width="1"/>
+    <circle cx="619" cy="70" r="5" fill="#3a7d44" stroke="#1c5530" stroke-width="1"/>
+    <circle cx="696" cy="70" r="5" fill="#3a7d44" stroke="#1c5530" stroke-width="1"/>
+
+    <!-- caption -->
+    <text x="380" y="146" text-anchor="middle" font-size="11" fill="#444" font-style="italic">
+      Each weight lands in a different bin (codes 0, +1, +2, +3) · full INT3 resolution preserved where it matters
+    </text>
+  </g>
+
+  <!-- footer -->
+  <text x="380" y="468" text-anchor="middle" font-size="11" fill="#888" font-style="italic">
+    Negative bins are unused for this row because its weights are positive — other rows in the group fill those bins.
+  </text>
+</svg>

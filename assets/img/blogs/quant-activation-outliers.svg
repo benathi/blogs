@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 320" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif">
+
+  <text x="380" y="28" text-anchor="middle" font-size="17" font-weight="600" fill="#222">
+    Activation magnitude per channel — a few channels dominate
+  </text>
+  <text x="380" y="48" text-anchor="middle" font-size="12" fill="#666" font-style="italic">
+    persistent across nearly all input tokens
+  </text>
+
+  <!-- baseline / x-axis -->
+  <line x1="60" y1="260" x2="720" y2="260" stroke="#333" stroke-width="1"/>
+  <text x="60" y="285" font-size="11" fill="#555">channel 0</text>
+  <text x="720" y="285" text-anchor="end" font-size="11" fill="#555">channel ≈ d_model</text>
+
+  <!-- y-axis label -->
+  <text x="20" y="160" font-size="11" fill="#555" transform="rotate(-90, 20, 160)" text-anchor="middle">max |activation|</text>
+
+  <!-- baseline level -->
+  <line x1="60" y1="240" x2="720" y2="240" stroke="#bbb" stroke-dasharray="3 3"/>
+  <text x="725" y="244" font-size="10" fill="#888">~1.0 (typical)</text>
+
+  <!-- bars (channel index → magnitude) -->
+  <!-- Most channels at low magnitudes. A few outliers spike high. -->
+  <g fill="#90a4ae" stroke="#607d8b" stroke-width="0.5">
+    <!-- normal channels: ~10-22 px tall (small) -->
+    <rect x="63"  y="232" width="8" height="8"/>
+    <rect x="73"  y="225" width="8" height="15"/>
+    <rect x="83"  y="228" width="8" height="12"/>
+    <rect x="93"  y="220" width="8" height="20"/>
+    <rect x="103" y="226" width="8" height="14"/>
+    <rect x="113" y="231" width="8" height="9"/>
+    <rect x="123" y="222" width="8" height="18"/>
+    <rect x="133" y="227" width="8" height="13"/>
+    <rect x="143" y="218" width="8" height="22"/>
+    <rect x="153" y="223" width="8" height="17"/>
+    <rect x="163" y="230" width="8" height="10"/>
+    <rect x="173" y="225" width="8" height="15"/>
+    <rect x="183" y="220" width="8" height="20"/>
+    <rect x="193" y="226" width="8" height="14"/>
+    <rect x="203" y="232" width="8" height="8"/>
+    <rect x="213" y="226" width="8" height="14"/>
+    <rect x="223" y="223" width="8" height="17"/>
+    <rect x="233" y="228" width="8" height="12"/>
+    <rect x="243" y="221" width="8" height="19"/>
+    <rect x="253" y="225" width="8" height="15"/>
+  </g>
+
+  <!-- OUTLIER #1 -->
+  <rect x="263" y="80" width="8" height="160" fill="#e74c3c" stroke="#922b21" stroke-width="1"/>
+
+  <g fill="#90a4ae" stroke="#607d8b" stroke-width="0.5">
+    <rect x="273" y="229" width="8" height="11"/>
+    <rect x="283" y="223" width="8" height="17"/>
+    <rect x="293" y="220" width="8" height="20"/>
+    <rect x="303" y="227" width="8" height="13"/>
+    <rect x="313" y="231" width="8" height="9"/>
+    <rect x="323" y="225" width="8" height="15"/>
+    <rect x="333" y="226" width="8" height="14"/>
+    <rect x="343" y="222" width="8" height="18"/>
+    <rect x="353" y="228" width="8" height="12"/>
+    <rect x="363" y="231" width="8" height="9"/>
+    <rect x="373" y="219" width="8" height="21"/>
+    <rect x="383" y="226" width="8" height="14"/>
+  </g>
+
+  <!-- OUTLIER #2 (taller) -->
+  <rect x="393" y="60" width="8" height="180" fill="#e74c3c" stroke="#922b21" stroke-width="1"/>
+
+  <g fill="#90a4ae" stroke="#607d8b" stroke-width="0.5">
+    <rect x="403" y="225" width="8" height="15"/>
+    <rect x="413" y="230" width="8" height="10"/>
+    <rect x="423" y="222" width="8" height="18"/>
+    <rect x="433" y="226" width="8" height="14"/>
+    <rect x="443" y="220" width="8" height="20"/>
+    <rect x="453" y="227" width="8" height="13"/>
+    <rect x="463" y="231" width="8" height="9"/>
+    <rect x="473" y="218" width="8" height="22"/>
+    <rect x="483" y="225" width="8" height="15"/>
+    <rect x="493" y="223" width="8" height="17"/>
+    <rect x="503" y="228" width="8" height="12"/>
+  </g>
+
+  <!-- OUTLIER #3 -->
+  <rect x="513" y="100" width="8" height="140" fill="#e74c3c" stroke="#922b21" stroke-width="1"/>
+
+  <g fill="#90a4ae" stroke="#607d8b" stroke-width="0.5">
+    <rect x="523" y="226" width="8" height="14"/>
+    <rect x="533" y="222" width="8" height="18"/>
+    <rect x="543" y="229" width="8" height="11"/>
+    <rect x="553" y="221" width="8" height="19"/>
+    <rect x="563" y="227" width="8" height="13"/>
+    <rect x="573" y="232" width="8" height="8"/>
+    <rect x="583" y="225" width="8" height="15"/>
+    <rect x="593" y="220" width="8" height="20"/>
+    <rect x="603" y="228" width="8" height="12"/>
+    <rect x="613" y="226" width="8" height="14"/>
+    <rect x="623" y="223" width="8" height="17"/>
+    <rect x="633" y="231" width="8" height="9"/>
+    <rect x="643" y="218" width="8" height="22"/>
+    <rect x="653" y="225" width="8" height="15"/>
+    <rect x="663" y="228" width="8" height="12"/>
+    <rect x="673" y="222" width="8" height="18"/>
+    <rect x="683" y="226" width="8" height="14"/>
+    <rect x="693" y="230" width="8" height="10"/>
+    <rect x="703" y="227" width="8" height="13"/>
+    <rect x="713" y="231" width="8" height="9"/>
+  </g>
+
+  <!-- annotation arrow + label -->
+  <path d="M 393 55 Q 410 25 480 25" stroke="#922b21" stroke-width="1.2" fill="none"/>
+  <text x="485" y="29" font-size="12" fill="#922b21" font-weight="600">~1% of channels run 100× larger</text>
+  <text x="485" y="44" font-size="11" fill="#922b21">— and they're the same channels every token</text>
+
+  <!-- bottom callouts -->
+  <g font-size="11" fill="#444">
+    <text x="380" y="305" text-anchor="middle">
+      Naive INT8 on the activations picks a scale to fit the tallest bar — and crushes the dynamic range of every other channel.
+    </text>
+  </g>
+</svg>
