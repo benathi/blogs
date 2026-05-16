@@ -15,6 +15,12 @@ authors:
     url: https://benathi.github.io
 
 toc:
+  - name: Quantization as Binning
+  - subsections:
+      - name: "INT4"
+      - name: "NVFP4"
+      - name: "MXFP4"
+      - name: "Per-block scaling vs per-tensor scaling"
   - name: Three Formats by Example
   - subsections:
       - name: "BF16 — the baseline"
@@ -60,7 +66,93 @@ _styles: >
 
 > *In this blog post, we will attempt to provide a unified perspective on modern post-training quantization for LLMs. We will walk through three on-disk formats that come up in production today — FP8, grouped INT4, and NVFP4 — discuss why LLMs are particularly difficult to quantize, and explain how three named algorithms (GPTQ, AWQ, SmoothQuant) decide which numbers go where in each. The aim is for the reader to be able to read a flag like `--quantization X` and place it on the map by the end.*
 
-There are roughly three families of quantization formats that we commonly encounter in production today: **FP8**, **grouped INT4**, and **NVFP4**. These formats look quite different on disk and have different hardware support, but they can be viewed as three points on a single design progression. To make the differences concrete, we will take the same 16 weights and walk through how they are encoded in each format, including any associated metadata. Once the formats are clear, the named algorithms that decide which values to store (GPTQ, AWQ, SmoothQuant) will follow naturally.
+There are roughly three families of quantization formats that we commonly encounter in production today: **FP8**, **grouped INT4**, and **NVFP4**. To build intuition, we will look at quantization from two complementary angles. First, we will view quantization as a *binning* operation: each input value is mapped to one of a discrete set of bins, and the dequantized value is the representative for that bin. Second, we will look at how each format actually stores values and metadata on disk. Once the formats are clear, the named algorithms that decide which values to store (GPTQ, AWQ, SmoothQuant) will follow naturally.
+
+## Quantization as Binning
+
+Before we look at specific format layouts, it is helpful to think about quantization in general as the act of partitioning a continuous range of values into a discrete set of bins. Every input value $$x$$ is mapped to the bin it falls into, and on dequantization the bin is read back as a single representative value (typically the center of the bin). The quality of a quantization scheme is captured by how the bins are placed: how many bins, how wide they are, where they are concentrated, and whether the spacing is uniform.
+
+A useful way to visualize this is to plot the function $$\hat{x} = \text{dequant}(\text{quant}(x))$$ against the true input value $$x$$. The resulting plot is a staircase: every horizontal step corresponds to one bin, and the height of the step is the dequantized value for that bin. Wherever the staircase deviates from the identity line $$y = x$$, we are losing precision to the quantization step.
+
+The three plots below show this staircase for INT4, NVFP4, and MXFP4. They are produced by a small Python script ([download it here]({{ "/assets/code/quantize_staircase.py" | relative_url }})) that implements each format and computes $$\text{dequant}(\text{quant}(x))$$ across a dense input range.
+
+### INT4
+
+For INT4 quantization with a per-group scale $$s = \max\lvert W \rvert / 7$$, the bins are uniformly spaced with width $$s$$. There are 15 distinct bins in total — one for each code value in $$\{-7, -6, \ldots, +7\}$$ (the code $$-8$$ is dropped in the symmetric convention). Any input value larger than $$\max\lvert W \rvert$$ in magnitude is clipped to the extreme bin.
+
+{% include figure.html
+   path="assets/img/blogs/quant-staircase-int4.svg"
+   class="img-fluid rounded z-depth-1"
+   zoomable=true
+%}
+
+In the plot, the staircase has a constant step width because the bin spacing is uniform. The flat plateaus at the top and bottom of the range are the clipping regions, where any input value beyond $$\pm \max\lvert W \rvert$$ gets mapped to the corresponding extreme bin.
+
+### NVFP4
+
+NVFP4 uses an E2M1 per-element format, which has 15 distinct representable values. These values are *not* uniformly spaced: the representable set is $$\{0, \pm 0.5, \pm 1, \pm 1.5, \pm 2, \pm 3, \pm 4, \pm 6\}$$. After scaling by a per-block scale $$s = \max\lvert W \rvert / 6$$, the bins inherit this non-uniform spacing — narrower near zero and wider at the extremes.
+
+{% include figure.html
+   path="assets/img/blogs/quant-staircase-nvfp4.svg"
+   class="img-fluid rounded z-depth-1"
+   zoomable=true
+%}
+
+The narrower bins near zero mean that small values are quantized with higher resolution, which is typically desirable since weight distributions in LLMs are concentrated around zero. The wider bins at the extremes give up some absolute precision for high-magnitude values, but the *relative* error stays modest because the values themselves are large.
+
+### MXFP4
+
+MXFP4 uses the same E2M1 per-element format as NVFP4, so the per-element representable values are identical. The difference is in the per-block scale: NVFP4 uses an FP8 (E4M3) scale that can take any value, while MXFP4 uses an E8M0 scale that must be a power of 2. The block size is also larger (32 for MXFP4 vs 16 for NVFP4).
+
+{% include figure.html
+   path="assets/img/blogs/quant-staircase-mxfp4.svg"
+   class="img-fluid rounded z-depth-1"
+   zoomable=true
+%}
+
+Within a single block, the MXFP4 staircase is identical in shape to the NVFP4 staircase. The difference between the two formats lies in the per-block scale, not in the per-element step pattern. Since MXFP4's E8M0 scale is constrained to powers of 2, the actual scale used may be slightly different from $$\max\lvert W \rvert / 6$$ (which is what NVFP4 would use exactly). In practice, this rounding of the block scale introduces a small additional error compared to NVFP4, but the per-element rounding behavior is the same.
+
+### Per-block scaling vs per-tensor scaling
+
+So far we have looked at the staircase for a single block at a time. A realistic tensor, however, contains many blocks of varying magnitudes, and the choice of *where* the scale lives (one per tensor, vs one per block) has a large effect on the quantization quality.
+
+To make this concrete, let's take a small example: an 8-element tensor with values
+
+$$
+W = (0.05,\ 0.08,\ 0.30,\ 0.50,\ 1.00,\ 1.50,\ 8.00,\ 10.00),
+$$
+
+and a group size of 2, so the tensor partitions into four blocks of two elements each. We will compare two INT4 quantization schemes on these eight values:
+
+- **Per-tensor scale (one scale for all 8 values):** a single scale fit to the global max ($$\max\lvert W\rvert = 10$$), which gives $$s = 10/7 \approx 1.43$$.
+- **Per-block scale (one scale per pair):** four scales, each fit to the local max of its pair. These work out to $$s_1 = 0.08/7 \approx 0.011$$ for the first block, $$s_2 = 0.5/7 \approx 0.071$$ for the second, $$s_3 = 1.5/7 \approx 0.214$$ for the third, and $$s_4 = 10/7 \approx 1.43$$ for the fourth.
+
+Quantizing and dequantizing each value under both schemes gives:
+
+| pos | original | per-tensor dequant | per-block dequant |
+|---|---|---|---|
+| 0 | 0.05 | 0.000 | 0.046 |
+| 1 | 0.08 | 0.000 | 0.080 |
+| 2 | 0.30 | 0.000 | 0.286 |
+| 3 | 0.50 | 0.000 | 0.500 |
+| 4 | 1.00 | 1.429 | 1.071 |
+| 5 | 1.50 | 1.429 | 1.500 |
+| 6 | 8.00 | 8.571 | 8.571 |
+| 7 | 10.00 | 10.000 | 10.000 |
+
+Notice what happens under the per-tensor scheme: the four smallest values (positions 0–3) all round to bin 0 and dequantize to exactly zero. The per-tensor scale of $$1.43$$ is far too coarse to resolve any of them, so they are effectively erased by quantization. Under the per-block scheme, each pair has its own scale fit to its own local range, so even the smallest values are preserved with reasonable accuracy.
+
+{% include figure.html
+   path="assets/img/blogs/quant-8-values.svg"
+   class="img-fluid rounded z-depth-1"
+   zoomable=true
+%}
+
+The top panel of the figure plots the values on a symlog y-axis (so both small and large magnitudes are visible), and the bottom panel plots the per-element reconstruction error. The per-tensor errors on positions 0–3 are equal to the original values themselves (since the dequantized values are all zero), while the per-block errors on the same positions are nearly negligible. Summing across all eight positions, the per-tensor scheme accumulates about $$2.00$$ of reconstruction error and the per-block scheme accumulates about $$0.66$$ — roughly a 3× improvement, driven mostly by the four small values that per-tensor could not represent. (Position 6 has the same error under both schemes, since the largest block's scale happens to equal the per-tensor scale.)
+
+This is the central reason that both INT4 grouped (group size 128) and NVFP4 / MXFP4 (block size 16 or 32) use per-block scales rather than a single per-tensor scale. The general pattern is that smaller group sizes give more granular local scaling and therefore better adaptation to magnitude variation within the tensor — at the cost of additional metadata (one more scale value per group).
+
+The NVFP4 format goes one step further by using **two-level scaling**: it carries both a per-block FP8 scale and a per-tensor FP32 scale. The per-tensor scale exists for an extreme version of the same problem — if the per-block scales themselves vary by more than the FP8 range can express ($$\pm 448$$ for E4M3), the per-block scales would overflow. The per-tensor FP32 scale multiplies all of the per-block scales together, which lets the tensor span essentially any dynamic range while keeping each per-block scale representable in FP8. In practice, this two-level scheme combines the local resolution benefits of per-block scaling with the unlimited dynamic range of per-tensor scaling.
 
 ## Three Formats by Example
 
