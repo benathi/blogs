@@ -17,10 +17,10 @@ authors:
 toc:
   - name: Quantization as Binning
   - subsections:
-      - name: "INT4"
-      - name: "NVFP4"
-      - name: "MXFP4"
-      - name: "Per-block scaling vs per-tensor scaling"
+      - name: "Why scale granularity matters"
+      - name: "INT4 staircase"
+      - name: "NVFP4 staircase"
+      - name: "MXFP4 staircase"
   - name: Three Formats by Example
   - subsections:
       - name: "BF16 — the baseline"
@@ -45,6 +45,7 @@ toc:
       - name: "How AWQ fits in if you want it"
       - name: "A concrete one-layer example (TODO)"
       - name: "The same pattern on Hopper with FP8"
+  - name: What to do today
   - name: Takeaways
 
 _styles: >
@@ -64,59 +65,23 @@ _styles: >
   }
 ---
 
-> *In this blog post, we will attempt to provide a unified perspective on modern post-training quantization for LLMs. We will walk through three on-disk formats that come up in production today — FP8, grouped INT4, and NVFP4 — discuss why LLMs are particularly difficult to quantize, and explain how three named algorithms (GPTQ, AWQ, SmoothQuant) decide which numbers go where in each. The aim is for the reader to be able to read a flag like `--quantization X` and place it on the map by the end.*
+A 70-billion-parameter LLM stored in BF16 occupies about 140 GB of memory — more than fits on a single H100 (80 GB), and well past anything a consumer GPU could hold. The same model in NVFP4 is around 35 GB, which fits on a single consumer-grade GPU with room left for the KV cache and activations. Quantization is the set of techniques that lets us go from the first number to the second while keeping most of the model's quality.
 
-There are roughly three families of quantization formats that we commonly encounter in production today: **FP8**, **grouped INT4**, and **NVFP4**. To build intuition, we will look at quantization from two complementary angles. First, we will view quantization as a *binning* operation: each input value is mapped to one of a discrete set of bins, and the dequantized value is the representative for that bin. Second, we will look at how each format actually stores values and metadata on disk. Once the formats are clear, the named algorithms that decide which values to store (GPTQ, AWQ, SmoothQuant) will follow naturally.
+Modern LLM quantization has a fairly sprawling vocabulary — formats like FP8, grouped INT4, NVFP4, and MXFP4, and algorithms like GPTQ, AWQ, SmoothQuant, and QuaRot. A natural way to organize all of this is by *era*, based on what matmul precision the hardware natively supports. In the first era (pre-Volta), the hardware floor is FP32 and quantization is mostly a research topic. In the second era (Volta through Ada Lovelace, roughly 2017–2024), FP16 tensor cores become the hardware floor, and reaching INT8 or INT4 at deployment requires algorithmic work on top — SmoothQuant for the activation side, AWQ or GPTQ for the weight side. In the third era (Hopper and Blackwell, from 2023 onward), the hardware can execute the matmul natively at the deployment precision — FP8 on Hopper, NVFP4 and MXFP4 on Blackwell. The algorithm step largely collapses: round-to-nearest works for weights, calibration is light, and the engineering effort shifts from the quantization algorithm to the kernel and the deployment recipe.
+
+In this blog post, we will walk through the formats and algorithms from these three eras. We will look at quantization from two complementary angles: as a *binning* problem (how each format partitions the value space) and as a *deployment* problem (which algorithm we actually run to get the bins to land well). By the end, the reader should be able to look at a flag like `--quantization X`, place it in the right era, and reason about what tradeoffs it implies.
+
+The three families of formats we will focus on are **FP8**, **grouped INT4**, and **NVFP4**. Once the formats are clear, the named algorithms (GPTQ, AWQ, SmoothQuant) that decide which values to store will follow naturally.
 
 ## Quantization as Binning
 
 Before we look at specific format layouts, it is helpful to think about quantization in general as the act of partitioning a continuous range of values into a discrete set of bins. Every input value $$x$$ is mapped to the bin it falls into, and on dequantization the bin is read back as a single representative value (typically the center of the bin). The quality of a quantization scheme is captured by how the bins are placed: how many bins, how wide they are, where they are concentrated, and whether the spacing is uniform.
 
-A useful way to visualize this is to plot the function $$\hat{x} = \text{dequant}(\text{quant}(x))$$ against the true input value $$x$$. The resulting plot is a staircase: every horizontal step corresponds to one bin, and the height of the step is the dequantized value for that bin. Wherever the staircase deviates from the identity line $$y = x$$, we are losing precision to the quantization step.
+To see why bin placement matters in practice, let's start with a small numerical example before getting into the bin structure of each format.
 
-The three plots below show this staircase for INT4, NVFP4, and MXFP4. They are produced by a small Python script ([download it here]({{ "/assets/code/quantize_staircase.py" | relative_url }})) that implements each format and computes $$\text{dequant}(\text{quant}(x))$$ across a dense input range.
+### Why scale granularity matters
 
-### INT4
-
-For INT4 quantization with a per-group scale $$s = \max\lvert W \rvert / 7$$, the bins are uniformly spaced with width $$s$$. There are 15 distinct bins in total — one for each code value in $$\{-7, -6, \ldots, +7\}$$ (the code $$-8$$ is dropped in the symmetric convention). Any input value larger than $$\max\lvert W \rvert$$ in magnitude is clipped to the extreme bin.
-
-{% include figure.html
-   path="assets/img/blogs/quant-staircase-int4.svg"
-   class="img-fluid rounded z-depth-1"
-   zoomable=true
-%}
-
-In the plot, the staircase has a constant step width because the bin spacing is uniform. The flat plateaus at the top and bottom of the range are the clipping regions, where any input value beyond $$\pm \max\lvert W \rvert$$ gets mapped to the corresponding extreme bin.
-
-### NVFP4
-
-NVFP4 uses an E2M1 per-element format, which has 15 distinct representable values. These values are *not* uniformly spaced: the representable set is $$\{0, \pm 0.5, \pm 1, \pm 1.5, \pm 2, \pm 3, \pm 4, \pm 6\}$$. After scaling by a per-block scale $$s = \max\lvert W \rvert / 6$$, the bins inherit this non-uniform spacing — narrower near zero and wider at the extremes.
-
-{% include figure.html
-   path="assets/img/blogs/quant-staircase-nvfp4.svg"
-   class="img-fluid rounded z-depth-1"
-   zoomable=true
-%}
-
-The narrower bins near zero mean that small values are quantized with higher resolution, which is typically desirable since weight distributions in LLMs are concentrated around zero. The wider bins at the extremes give up some absolute precision for high-magnitude values, but the *relative* error stays modest because the values themselves are large.
-
-### MXFP4
-
-MXFP4 uses the same E2M1 per-element format as NVFP4, so the per-element representable values are identical. The difference is in the per-block scale: NVFP4 uses an FP8 (E4M3) scale that can take any value, while MXFP4 uses an E8M0 scale that must be a power of 2. The block size is also larger (32 for MXFP4 vs 16 for NVFP4).
-
-{% include figure.html
-   path="assets/img/blogs/quant-staircase-mxfp4.svg"
-   class="img-fluid rounded z-depth-1"
-   zoomable=true
-%}
-
-Within a single block, the MXFP4 staircase is identical in shape to the NVFP4 staircase. The difference between the two formats lies in the per-block scale, not in the per-element step pattern. Since MXFP4's E8M0 scale is constrained to powers of 2, the actual scale used may be slightly different from $$\max\lvert W \rvert / 6$$ (which is what NVFP4 would use exactly). In practice, this rounding of the block scale introduces a small additional error compared to NVFP4, but the per-element rounding behavior is the same.
-
-### Per-block scaling vs per-tensor scaling
-
-So far we have looked at the staircase for a single block at a time. A realistic tensor, however, contains many blocks of varying magnitudes, and the choice of *where* the scale lives (one per tensor, vs one per block) has a large effect on the quantization quality.
-
-To make this concrete, let's take a small example: an 8-element tensor with values
+Consider an 8-element tensor with values
 
 $$
 W = (0.05,\ 0.08,\ 0.30,\ 0.50,\ 1.00,\ 1.50,\ 8.00,\ 10.00),
@@ -154,6 +119,44 @@ This is the central reason that both INT4 grouped (group size 128) and NVFP4 / M
 
 The NVFP4 format goes one step further by using **two-level scaling**: it carries both a per-block FP8 scale and a per-tensor FP32 scale. The per-tensor scale exists for an extreme version of the same problem — if the per-block scales themselves vary by more than the FP8 range can express ($$\pm 448$$ for E4M3), the per-block scales would overflow. The per-tensor FP32 scale multiplies all of the per-block scales together, which lets the tensor span essentially any dynamic range while keeping each per-block scale representable in FP8. In practice, this two-level scheme combines the local resolution benefits of per-block scaling with the unlimited dynamic range of per-tensor scaling.
 
+Having seen how scale granularity affects reconstruction quality, we can now look at what the bins themselves look like for each of the three formats. A natural way to visualize a format's bins is to plot the function $$\hat{x} = \text{dequant}(\text{quant}(x))$$ against the true input value $$x$$. The resulting plot is a staircase, where every horizontal step corresponds to one bin and the height of the step is the dequantized value for that bin. Wherever the staircase deviates from the identity line $$y = x$$, we are losing precision to the quantization step. The plots below are produced by a small Python script ([download it here]({{ "/assets/code/quantize_staircase.py" | relative_url }})) that implements each format and computes $$\text{dequant}(\text{quant}(x))$$ across a dense input range.
+
+### INT4 staircase
+
+For INT4 quantization with a per-group scale $$s = \max\lvert W \rvert / 7$$, the bins are uniformly spaced with width $$s$$. There are 15 distinct bins in total — one for each code value in $$\{-7, -6, \ldots, +7\}$$ (the code $$-8$$ is dropped in the symmetric convention). Any input value larger than $$\max\lvert W \rvert$$ in magnitude is clipped to the extreme bin.
+
+{% include figure.html
+   path="assets/img/blogs/quant-staircase-int4.svg"
+   class="img-fluid rounded z-depth-1"
+   zoomable=true
+%}
+
+In the plot, the staircase has a constant step width because the bin spacing is uniform. The flat plateaus at the top and bottom of the range are the clipping regions, where any input value beyond $$\pm \max\lvert W \rvert$$ gets mapped to the corresponding extreme bin.
+
+### NVFP4 staircase
+
+NVFP4 uses an E2M1 per-element format, which has 15 distinct representable values. These values are *not* uniformly spaced: the representable set is $$\{0, \pm 0.5, \pm 1, \pm 1.5, \pm 2, \pm 3, \pm 4, \pm 6\}$$. After scaling by a per-block scale $$s = \max\lvert W \rvert / 6$$, the bins inherit this non-uniform spacing — narrower near zero and wider at the extremes.
+
+{% include figure.html
+   path="assets/img/blogs/quant-staircase-nvfp4.svg"
+   class="img-fluid rounded z-depth-1"
+   zoomable=true
+%}
+
+The narrower bins near zero mean that small values are quantized with higher resolution, which is typically desirable since weight distributions in LLMs are concentrated around zero. The wider bins at the extremes give up some absolute precision for high-magnitude values, but the *relative* error stays modest because the values themselves are large.
+
+### MXFP4 staircase
+
+MXFP4 uses the same E2M1 per-element format as NVFP4, so the per-element representable values are identical. The difference is in the per-block scale: NVFP4 uses an FP8 (E4M3) scale that can take any value, while MXFP4 uses an E8M0 scale that must be a power of 2. The block size is also larger (32 for MXFP4 vs 16 for NVFP4).
+
+{% include figure.html
+   path="assets/img/blogs/quant-staircase-mxfp4.svg"
+   class="img-fluid rounded z-depth-1"
+   zoomable=true
+%}
+
+Within a single block, the MXFP4 staircase is identical in shape to the NVFP4 staircase. The difference between the two formats lies in the per-block scale, not in the per-element step pattern. Since MXFP4's E8M0 scale is constrained to powers of 2, the actual scale used may be slightly different from $$\max\lvert W \rvert / 6$$ (which is what NVFP4 would use exactly). The worst case happens when $$\max\lvert W\rvert / 6$$ falls geometrically halfway between two powers of 2, for instance around $$\sqrt{2} \approx 1.41$$: MXFP4 must round it to either $$1$$ or $$2$$, which makes the bin width up to $$\sqrt{2}$$ times larger or smaller than what NVFP4 would use exactly. In typical weight distributions this introduces only a small additional error, but it is worth knowing the per-element rounding behavior is otherwise the same as NVFP4.
+
 ## Three Formats by Example
 
 To make things concrete, let's consider a single row of 16 weights from a `down_proj` matrix in a recent dense transformer:
@@ -178,7 +181,9 @@ After training on the GPU, the model weights are typically stored in bfloat16 fo
 - 1 sign bit · 8 exponent bits · 7 mantissa bits
 - 16 bits = 2 bytes per value
 
-For our 16 weights, that comes to exactly 32 bytes on disk. There is no associated metadata or scale factor; each value is self-describing. We will use BF16 as the "ground truth" against which the other formats are compared. When a quantization benchmark reports something like "0.3% perplexity loss," the baseline is BF16.
+For our 16 weights, that comes to exactly 32 bytes on disk. There is no associated metadata or scale factor; each value is self-describing. We will use BF16 as the "ground truth"[^bf16-baseline] against which the other formats are compared. When a quantization benchmark reports something like "0.3% perplexity loss," the baseline is BF16.
+
+[^bf16-baseline]: BF16 is not really ground truth in any absolute sense — it is the precision the model was trained in, which itself carries some numerical drift relative to FP32 due to BF16's limited 7-bit mantissa. For post-training quantization analysis, however, BF16 (or whichever precision the model was actually trained in) is the relevant baseline, since the goal is to preserve the model's *trained* behavior rather than to recover a hypothetical infinite-precision ideal.
 
 ### FP8 (E4M3) — one tensor, one scale
 
@@ -198,9 +203,11 @@ For our 16 weights, suppose we pick $$s = 0.05$$. Then $$w = 2.31$$ becomes $$w/
 
 The total storage is 16 bytes for the FP8 values plus 4 bytes for the scale, for a total of 20 bytes for the row. This works out to about **8.06 effective bits per weight**, since the per-tensor scale overhead is negligible at this granularity.
 
-A natural question at this point is why we use E4M3 rather than E5M2. Both formats fit in a byte, so the question is how to split the seven non-sign bits. E5M2 has more exponent bits and gives more dynamic range with less precision per value, while E4M3 has the opposite tradeoff. For weights and activations, we typically need more precision because they live in a tight value range. For gradients, dynamic range is more important since they often have outliers. NVIDIA's Transformer Engine adopted the convention of E4M3 for weights and activations and E5M2 for gradients, and this convention has become standard.
+FP8 actually comes in two variants — E4M3 and E5M2 — and we use E4M3 for weights and activations.[^e4m3]
 
 In practice, FP8 is used in Llama 3.1-FP8 checkpoints, in DeepSeek-V3 (which was trained natively in FP8), and in vLLM via the flag `--quantization fp8`.
+
+[^e4m3]: Both variants fit in a byte; the question is how to split the seven non-sign bits. E5M2 has more exponent bits and gives more dynamic range with less precision per value, while E4M3 has the opposite tradeoff. For weights and activations, the value range is tight and we want precision. For gradients, dynamic range matters more because they often have outliers. NVIDIA's Transformer Engine adopted the convention of E4M3 for weights and activations and E5M2 for gradients, and this convention has become standard.
 
 ### INT4 — grouped, with FP16 scales
 
@@ -276,7 +283,7 @@ The reason LLM quantization is fundamentally different from quantizing CNNs or s
 
 The first is that retraining is impractical at the scale of modern LLMs. We cannot afford to re-pretrain a 70B-parameter model just to recover the accuracy lost from quantization. While quantization-aware training (QAT) is feasible at smaller scales and during fine-tuning, the standard production approach at 7B–70B+ is **post-training quantization** (PTQ): we take an already-trained model and use a small calibration set of a few hundred sequences to find good quantization scales. Everything we discuss in this post is in the PTQ regime.
 
-The second fact is that LLMs have persistent activation outliers. A small fraction of activation channels — often less than 1% — carry magnitudes that are roughly 100× larger than the other channels. These outliers are not noise; they appear consistently across nearly every input, and they appear to be load-bearing for model performance.
+The second fact is that LLMs have persistent activation outliers. In a typical decoder-only transformer, a small set of input channels in the attention output projection and the FFN down-projection — often only a handful per layer, well under 1% of the hidden dimension — carry activation magnitudes that are roughly 50× to 100× larger than the rest. These outlier channels are not noise: they appear consistently across nearly every token, persist through most of the layer stack, and appear to be load-bearing for the model's performance.
 
 {% include figure.html
    path="assets/img/blogs/quant-activation-outliers.svg"
@@ -303,7 +310,7 @@ GPTQ comes from a long lineage of methods that use second-order information for 
 Optimal Brain Surgeon (1992) → OBQ → GPTQ (Frantar et al., 2022)
 ```
 
-Optimal Brain Surgeon was originally a pruning method for trained neural networks. It approximated the loss surface as quadratic and used the Hessian to identify which weight could be set to zero with minimum impact on the loss. OBQ later adapted this idea to quantization: instead of choosing which weight to prune, OBQ picks the rounding direction for each weight using the same second-order information. GPTQ then scaled OBQ to billion-parameter LLMs.
+Optimal Brain Surgeon was originally a pruning method for trained neural networks. It approximated the loss surface as quadratic and used the Hessian to identify which weight could be set to zero with minimum impact on the loss. OBQ realized that the same Hessian-based decision used to pick which weight to prune could also pick which way to round each weight under quantization. GPTQ then scaled OBQ to billion-parameter LLMs.
 
 The core idea of GPTQ is to solve quantization layer-by-layer, independently. For each linear layer with weight $$W$$ and calibration activations $$X$$, GPTQ minimizes the layer's output reconstruction error:
 
@@ -327,23 +334,29 @@ The output of GPTQ is a quantized model in the same **INT4 grouped** layout we d
 
 ## SmoothQuant — Move the Outliers Into the Weights
 
-SmoothQuant (Xiao et al., 2022) targets the W8A8 problem directly.
+SmoothQuant (Xiao et al., 2022) targets the W8A8 problem directly. The key way to think about it is as a *budget allocation* problem. INT8 gives us 256 codes, a fixed budget, to represent every channel of the activations in a tensor. When one outlier channel carries magnitudes that are 100× the others, the per-tensor scale must be large enough to fit that outlier, which leaves only a handful of codes worth of resolution for the other 99% of channels. The outlier has consumed most of the activation's budget.
 
-The key observation is that activation outliers are concentrated in specific channels, and they appear persistently across inputs. Weight distributions, by contrast, are well-behaved across channels. The bottleneck for W8A8 quantization is therefore not $$W$$ or $$X$$ individually; rather, the bottleneck is that quantizing $$X$$ is hard because of the outliers, even though $$W$$ would be easy on its own.
+The insight behind SmoothQuant is that we do not have to pay for the outlier from the activation budget at all. The weights have their own INT8 budget, and the weight distribution is well-behaved (no outliers), so the weight budget has plenty of slack. SmoothQuant pays for the activation outlier out of the weight budget instead, where there is more room to absorb it.
 
-SmoothQuant's trick is to exploit a mathematical identity. For any diagonal scaling matrix $$\text{diag}(s)$$,
+The mechanism is a mathematical identity. For any diagonal scaling matrix $$\text{diag}(s)$$,
 
 $$
 Y = X W = \big(X \cdot \text{diag}(s)^{-1}\big) \cdot \big(\text{diag}(s) \cdot W\big).
 $$
 
-The product $$XW$$ is mathematically unchanged. What we have done is redistribute the quantization difficulty between activations and weights: each input channel $$j$$ is divided by $$s_j$$, which smooths the activation outliers, and each weight column $$j$$ is multiplied by $$s_j$$, which absorbs the dynamic range into $$W$$.
+The product $$XW$$ is unchanged, but the outlier-ness has moved between activations and weights: each input channel $$j$$ is divided by $$s_j$$, which smooths the activation outlier, and each weight column $$j$$ is multiplied by $$s_j$$, which absorbs the dynamic range into $$W$$.
 
 {% include figure.html
    path="assets/img/blogs/quant-smoothquant.svg"
    class="img-fluid rounded z-depth-1"
    zoomable=true
 %}
+
+To see this concretely with numbers, let's consider a small 4-channel example. The input activation is $$X = (1, 16, 1, 1)$$, where channel 1 has a 16× outlier, and the weights are uniform $$W = (0.5, 0.5, 0.5, 0.5)$$. We will quantize to INT4 for visual clarity (15 codes); the same effect applies at INT8 but is less visible. The true matmul output is $$Y = X \cdot W = 9.5$$.
+
+Without smoothing, the INT4 quantization scale on $$X$$ is set by the outlier: $$\max\lvert X\rvert / 7 = 16/7 \approx 2.29$$. The outlier itself is preserved exactly (code 7, dequant 16), but all three small values round to code 0 and dequantize to zero. The outlier has eaten the entire INT4 budget. The quantized output of the matmul is $$Y_\text{q} \approx 8.0$$, off by $$1.5$$ from the true value.
+
+With SmoothQuant at $$\alpha = 0.5$$ and uniform weights, the scaling factors work out to $$s = (1, 4, 1, 1)$$. After applying them, we have $$X' = X / s = (1, 4, 1, 1)$$ — the outlier has shrunk from 16× to 4× — and $$W' = W \cdot s = (0.5, 2.0, 0.5, 0.5)$$, so the weights now carry a 4× "outlier" in channel 1 in exchange. Both $$X'$$ and $$W'$$ quantize cleanly to INT4: the small values of $$X'$$ round to code 2 (dequant $$\approx 1.14$$) instead of being erased, and the weights' modest dynamic range still fits well within INT4. The quantized matmul output is now $$Y_\text{q} \approx 9.96$$, off by only $$0.46$$ from the true value — roughly a $$3\times$$ reduction in matmul error from a single channel-wise scaling step.
 
 The choice of $$s_j$$ used by SmoothQuant is
 
@@ -361,17 +374,15 @@ What SmoothQuant enables in practice is the FP8 path from the formats section. R
 
 ## AWQ — Activation-Aware Weight Quantization
 
-AWQ (Lin et al., 2023) proposes a way to determine which weights to protect during quantization by looking at the activations they will be multiplied by, rather than at the weight values themselves.
+AWQ (Lin et al., 2023) is built on two distinct insights stacked together. The first — the conceptual one — is that *the salient weights in a layer are not the ones with the largest magnitude, but the ones aligned with the input channels that carry the largest activation magnitudes*. The contribution of a weight $$W_{ij}$$ to the layer's output is $$W_{ij} \cdot X_j$$, so the loss sensitivity at the layer scale is governed by $$\lvert W_{ij} \rvert \cdot \lvert X_j \rvert$$, not by $$\lvert W_{ij} \rvert$$ alone. A small weight that gets multiplied by a large activation is more important to quantize precisely than a large weight that gets multiplied by a small activation. The surprising part is that saliency does not live in the weight tensor itself; it lives in the *activations* the weight tensor is multiplied with. AWQ uses activation statistics from a calibration set to identify which input channels are the salient ones, since the same per-element rounding error gets amplified by whatever activation it is multiplied by.
 
-The starting idea is to think carefully about how a weight contributes to the layer's output. The contribution of $$W_{ij}$$ to the output is $$W_{ij} \cdot X_j$$, so the loss sensitivity at the layer scale is governed by $$\lvert W_{ij} \rvert \cdot \lvert X_j \rvert$$, not by $$\lvert W_{ij} \rvert$$ alone. To achieve low quantization error at the output, the weights in a high-activation channel need to be quantized at finer resolution than the weights in a quiet channel, since the same per-element rounding error gets amplified by whatever activation it is multiplied by.
-
-To protect the weights in these salient channels, AWQ scales them up before quantizing and divides the corresponding activation channel down to compensate:
+The second insight is the *mechanism* — once we know which input channels are salient, how do we actually preserve precision in their weights under low-bit quantization? The answer is per-channel pre-scaling: we scale up the weights in salient channels by a factor $$s_j > 1$$ before quantizing them, and divide the corresponding activation channel down by $$s_j$$ to compensate:
 
 $$
 W_j \leftarrow W_j \cdot s_j, \qquad X_j \leftarrow X_j / s_j.
 $$
 
-This is the same $$\text{diag}(s)$$ identity SmoothQuant uses, applied to a different end. SmoothQuant divides outliers out of the activations to enable W8A8; AWQ multiplies salient rows up in the weights to enable W4A16.
+This is the same $$\text{diag}(s)$$ identity that SmoothQuant uses, applied to a different end. SmoothQuant divides outliers out of the activations to enable W8A8, while AWQ multiplies salient rows up in the weights to enable W4A16.
 
 To see what this scaling does to the quantization grid, let's consider an example with INT3 quantization (8 bins of width 0.25, with codes ranging from $$-4$$ to $$+3$$), and suppose the salient channel has four weights clustered tightly near zero — for instance, $$0.02$$, $$0.08$$, $$0.14$$, and $$0.20$$. The grid is too coarse to distinguish them: the first two values round to code 0, and the next two round to code 1. The four distinct weight values collapse into two distinct codes, and the two pairs become indistinguishable after dequantization.
 
@@ -496,21 +507,23 @@ AWQ produces the same INT4 grouped on-disk format as GPTQ. There is no mixed pre
 
 ## How They Compose in Practice
 
-Putting the three methods together, the modern quantization stack works roughly as follows:
+Putting the three methods together, the modern quantization stack lines up by deployment regime as follows:
 
-- **GPTQ and AWQ are both weight-only methods**, and they are roughly interchangeable in practice. They produce the same on-disk format, and the quality differences between them are usually within noise on standard benchmarks. The choice between them typically comes down to which kernel runs faster on the target hardware, or which checkpoint has already been published by the community.
-- **SmoothQuant is orthogonal** to the weight methods. It preconditions the activations and can pair with either GPTQ or AWQ when we also want low-bit activations.
-- **For W4A16 INT4 deployment**, we typically use either AWQ or GPTQ with no SmoothQuant, since the activations stay in FP16.
-- **For W8A8 FP8 deployment**, we typically use SmoothQuant together with per-tensor scales for both weights and activations, with no GPTQ or AWQ needed (since both quantize cleanly once the activations are smoothed).
-- **For NVFP4 deployment**, the format is hardware-natively defined, so the calibration recipe is more about choosing block scales than picking a quantization method. SmoothQuant-like preconditioning still helps on the activation side.
+| Deployment regime | Weight method | Activation method | Notes |
+|---|---|---|---|
+| **W4A16 INT4 grouped** | AWQ or GPTQ | — (FP16) | The current community-default low-bit weight format. AWQ and GPTQ produce the same on-disk layout, and the choice between them is usually driven by which kernel runs faster on the target hardware. |
+| **W8A8 INT8** | RTN | SmoothQuant + per-tensor scale | Activation outliers are the bottleneck; SmoothQuant migrates them into the weights. |
+| **W8A8 FP8 (Hopper, Ada, Blackwell)** | RTN | SmoothQuant + per-tensor scale | Same algorithmic recipe as INT8 above; the win is hardware-native FP8 tensor cores. |
+| **NVFP4 / MXFP4 (Blackwell+)** | RTN | per-tensor amax for clipping | Hardware-native low-bit matmul. The algorithm step is mostly trivial; the work is in recipe selection. |
+| **W4A4 (general low-bit)** | RTN + QuaRot rotation | RTN + QuaRot rotation | The orthogonal rotation eliminates activation outliers in the rotated frame, which is what makes 4-bit activations practical. |
 
-The canonical question for a new model is: which deployment regime is the target? The answer determines the format, which in turn determines the calibration recipe.
+A few useful patterns are visible in this table. GPTQ and AWQ are interchangeable weight methods producing the same on-disk INT4 format. SmoothQuant is the standard activation preconditioner for any W8A8 deployment. In the Era 3 hardware regimes (FP8, NVFP4, MXFP4), the algorithm step largely collapses to round-to-nearest, and the tuning effort moves to recipe selection — which layers to skip, what KV cache precision to use, and so on. The canonical question for a new model is: which row do we want to be in? That choice picks the format, which in turn picks the calibration recipe.
 
 ## What Came Next
 
 Beyond the three methods we have covered, there have been several additional lines of research on LLM quantization in recent years. Below we briefly summarize four of the most influential directions, organized by what each one is attacking.
 
-The first direction is **rotation-based outlier elimination**, including methods like QuaRot and SpinQuant. Rather than transferring outliers from activations to weights as SmoothQuant does, these methods apply orthogonal transformations to both the weight and activation matrices, chosen such that the outliers disappear in the rotated coordinate frame. Both rotated tensors then have well-behaved distributions and can be quantized aggressively. This is the approach that currently makes **W4A4** quantization work at modern model scales.
+The first direction is **rotation-based outlier elimination**, including methods like QuaRot and SpinQuant. The role becomes clearer when we look at the lineage on the activation side: SmoothQuant is sufficient for W8A8, where the 256-code activation budget can still absorb the smoothed outliers; **W4A4** is the hard case, where 4-bit activations leave essentially no budget for outliers at all, and the SmoothQuant trick by itself stops working. Rotation methods solve the W4A4 case by applying orthogonal transformations to both the weight and activation matrices, chosen such that the outliers disappear in the rotated coordinate frame. Both rotated tensors then have well-behaved distributions and can be quantized aggressively at 4 bits. This is the approach that currently makes W4A4 quantization work at modern model scales.
 
 The second direction is **pushing weight precision below 4 bits**, using methods like QuIP and QuIP#. These methods combine lattice codebooks with incoherence preprocessing to keep accuracy reasonable at very low bit-widths. Practical quantization at 2–3 bits per weight is achievable today using these techniques.
 
@@ -625,6 +638,20 @@ This structural pattern is not new to Blackwell — FP8 on Hopper has been an ex
 In short, the mental model is identical between FP8 and NVFP4: the hardware natively consumes the low-bit format, the algorithm step is mostly RTN, calibration is light, and the question that takes most of our tuning time is *which layers to skip* — usually `lm_head` and embeddings, and increasingly attention QKV for the more aggressive deployments.
 
 When the next hardware-native format arrives — MXFP4 expanding past Blackwell, FP6 if it materializes, or whatever follows — we should expect the same pattern: an inference engine update, a new ModelOpt preset, and a recipe-selection conversation about which layers to skip. The interesting algorithmic work moves up the stack to wherever the format does *not* yet have native hardware support.
+
+## What to do today
+
+The previous sections laid out the conceptual map. If we are actually deploying a model today, the practical question is which combination of format and algorithm to pick. The answer is mostly determined by the hardware available and the model size, with smaller decisions about quality and portability layered on top.
+
+A rough decision tree for a typical large-model deployment in 2026:
+
+- **On Blackwell hardware (B100, B200, GB200, RTX 5090):** use NVFP4 via ModelOpt's `NVFP4_DEFAULT_CFG` or `NVFP4_MLP_ONLY_CFG`. This is the highest-throughput option today, and the algorithm step is essentially round-to-nearest. For MoE models, the `NVFP4_EXPERTS_ONLY_CFG` variant keeps the dense layers in higher precision.
+- **On Hopper or Ada hardware (H100, H200, L40, RTX 4090):** for maximum throughput, use FP8 via SmoothQuant + ModelOpt's `FP8_DEFAULT_CFG` — the FP8 tensor cores give roughly 2× the FP16 throughput on the matmul itself. For maximum memory savings, use W4A16 INT4 grouped via AWQ or GPTQ; Marlin kernels in vLLM and TensorRT-LLM give good throughput in this configuration.
+- **On older hardware (A100, V100, consumer 30-series, or anything without native low-bit tensor cores):** W4A16 INT4 grouped (AWQ or GPTQ) is the standard choice. It gives the memory savings of low-bit weights without requiring low-bit tensor cores at runtime, since the dequant happens inline before the FP16 GEMM.
+- **For a single checkpoint that needs to work across heterogeneous hardware:** W4A16 INT4 grouped is the most portable option. It runs anywhere FP16 tensor cores are available, which covers essentially all modern production GPUs.
+- **For fine-tuning or training rather than just deployment:** QLoRA (NF4 with double quantization) is the standard for parameter-efficient fine-tuning on memory-constrained hardware. For training-aware quantization at scale, FP8 via NVIDIA's Transformer Engine on Hopper or newer is the standard path.
+
+In all of these cases, the remaining tuning effort goes into recipe selection: which layers to skip, what precision to use for the KV cache, how aggressively to quantize the attention QKV projections, and so on. ModelOpt's preset library covers most of the common choices.
 
 ## Takeaways
 
