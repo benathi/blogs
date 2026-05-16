@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 560" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="qfarr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#444"/>
+    </marker>
+    <marker id="qfarr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#c0392b"/>
+    </marker>
+  </defs>
+
+  <!-- ====================== LEFT PANEL: Non-fused ====================== -->
+  <g>
+    <!-- title -->
+    <text x="200" y="28" text-anchor="middle" font-size="14" font-weight="700" fill="#222">Non-fused W4A16</text>
+
+    <!-- HBM box -->
+    <rect x="20" y="55" width="360" height="100" rx="6" fill="#fafafa" stroke="#888" stroke-dasharray="5 3"/>
+    <text x="30" y="73" font-size="10" font-weight="600" fill="#666">HBM</text>
+
+    <!-- INT4 W cell -->
+    <rect x="40" y="85" width="70" height="60" rx="4" fill="#e8f1fc" stroke="#1f6feb" stroke-width="1.2"/>
+    <text x="75" y="108" text-anchor="middle" font-size="11" font-weight="600" fill="#1f6feb">INT4 W</text>
+    <text x="75" y="128" text-anchor="middle" font-size="11" fill="#1f6feb">0.25 S</text>
+
+    <!-- FP16 W buf cell -->
+    <rect x="130" y="85" width="90" height="60" rx="4" fill="#fce4e0" stroke="#c0392b" stroke-width="1.2"/>
+    <text x="175" y="108" text-anchor="middle" font-size="11" font-weight="600" fill="#c0392b">FP16 W buf</text>
+    <text x="175" y="128" text-anchor="middle" font-size="11" fill="#c0392b">S</text>
+
+    <!-- X cell -->
+    <rect x="240" y="85" width="50" height="60" rx="4" fill="#eee" stroke="#777"/>
+    <text x="265" y="118" text-anchor="middle" font-size="12" font-weight="600" fill="#444">X</text>
+
+    <!-- Y cell -->
+    <rect x="300" y="85" width="50" height="60" rx="4" fill="#eee" stroke="#777"/>
+    <text x="325" y="118" text-anchor="middle" font-size="12" font-weight="600" fill="#444">Y</text>
+
+    <!-- SRAM box -->
+    <rect x="20" y="370" width="360" height="100" rx="6" fill="#fafafa" stroke="#888" stroke-dasharray="5 3"/>
+    <text x="30" y="388" font-size="10" font-weight="600" fill="#666">SRAM / registers</text>
+
+    <!-- Dequant kernel -->
+    <rect x="45" y="398" width="135" height="60" rx="4" fill="#fff3cd" stroke="#b58900" stroke-width="1.2"/>
+    <text x="112" y="425" text-anchor="middle" font-size="12" font-weight="700" fill="#7a5800">Dequant kernel</text>
+    <text x="112" y="445" text-anchor="middle" font-size="10" fill="#7a5800">unpack → FP16 W</text>
+
+    <!-- Matmul kernel -->
+    <rect x="200" y="398" width="160" height="60" rx="4" fill="#fff3cd" stroke="#b58900" stroke-width="1.2"/>
+    <text x="280" y="425" text-anchor="middle" font-size="12" font-weight="700" fill="#7a5800">Matmul kernel</text>
+    <text x="280" y="445" text-anchor="middle" font-size="10" fill="#7a5800">FP16 GEMM</text>
+
+    <!-- arrows: INT4 W → Dequant (down) -->
+    <line x1="75" y1="148" x2="100" y2="395" stroke="#444" stroke-width="1.3" marker-end="url(#qfarr)"/>
+    <text x="55" y="265" font-size="10" fill="#444">read 0.25 S</text>
+
+    <!-- arrow: Dequant → FP16 W buf (up, RED — wasted) -->
+    <path d="M 130 395 C 135 280, 165 200, 170 148" stroke="#c0392b" stroke-width="1.6" fill="none" marker-end="url(#qfarr-red)"/>
+    <text x="130" y="240" font-size="10" font-weight="600" fill="#c0392b">write S</text>
+
+    <!-- arrow: FP16 W buf → Matmul (down, RED — wasted) -->
+    <path d="M 185 148 C 195 220, 230 320, 245 395" stroke="#c0392b" stroke-width="1.6" fill="none" marker-end="url(#qfarr-red)"/>
+    <text x="200" y="280" font-size="10" font-weight="600" fill="#c0392b">read S</text>
+
+    <!-- arrow: X → Matmul (down) -->
+    <line x1="265" y1="148" x2="290" y2="395" stroke="#444" stroke-width="1.3" marker-end="url(#qfarr)"/>
+    <text x="270" y="275" font-size="10" fill="#444">read X</text>
+
+    <!-- arrow: Matmul → Y (up) -->
+    <line x1="330" y1="395" x2="325" y2="148" stroke="#444" stroke-width="1.3" marker-end="url(#qfarr)"/>
+    <text x="335" y="275" font-size="10" fill="#444">write Y</text>
+
+    <!-- summary -->
+    <text x="200" y="498" text-anchor="middle" font-size="11" font-weight="600" fill="#333">Weight traffic:</text>
+    <text x="200" y="518" text-anchor="middle" font-size="14" font-weight="700" fill="#c0392b">0.25 S + S + S = 2.25 S</text>
+    <text x="200" y="538" text-anchor="middle" font-size="11" fill="#c0392b" font-style="italic">slower than plain FP16</text>
+  </g>
+
+  <!-- divider -->
+  <line x1="410" y1="60" x2="410" y2="510" stroke="#bbb" stroke-dasharray="3 4"/>
+
+  <!-- ====================== RIGHT PANEL: Fused ====================== -->
+  <g>
+    <text x="620" y="28" text-anchor="middle" font-size="14" font-weight="700" fill="#222">Fused W4A16</text>
+
+    <!-- HBM box -->
+    <rect x="440" y="55" width="360" height="100" rx="6" fill="#fafafa" stroke="#888" stroke-dasharray="5 3"/>
+    <text x="450" y="73" font-size="10" font-weight="600" fill="#666">HBM</text>
+
+    <!-- INT4 W cell -->
+    <rect x="470" y="85" width="70" height="60" rx="4" fill="#e8f1fc" stroke="#1f6feb" stroke-width="1.2"/>
+    <text x="505" y="108" text-anchor="middle" font-size="11" font-weight="600" fill="#1f6feb">INT4 W</text>
+    <text x="505" y="128" text-anchor="middle" font-size="11" fill="#1f6feb">0.25 S</text>
+
+    <!-- X cell -->
+    <rect x="660" y="85" width="50" height="60" rx="4" fill="#eee" stroke="#777"/>
+    <text x="685" y="118" text-anchor="middle" font-size="12" font-weight="600" fill="#444">X</text>
+
+    <!-- Y cell -->
+    <rect x="720" y="85" width="50" height="60" rx="4" fill="#eee" stroke="#777"/>
+    <text x="745" y="118" text-anchor="middle" font-size="12" font-weight="600" fill="#444">Y</text>
+
+    <!-- SRAM box -->
+    <rect x="440" y="370" width="360" height="100" rx="6" fill="#fafafa" stroke="#888" stroke-dasharray="5 3"/>
+    <text x="450" y="388" font-size="10" font-weight="600" fill="#666">SRAM / registers</text>
+
+    <!-- Fused kernel -->
+    <rect x="490" y="398" width="260" height="60" rx="4" fill="#e0f2e6" stroke="#3a7d44" stroke-width="1.5"/>
+    <text x="620" y="424" text-anchor="middle" font-size="13" font-weight="700" fill="#1c5530">Fused dequant + matmul</text>
+    <text x="620" y="444" text-anchor="middle" font-size="10" fill="#1c5530">unpack in registers, then FMA</text>
+
+    <!-- arrows: INT4 W → Fused (down) -->
+    <line x1="505" y1="148" x2="555" y2="395" stroke="#444" stroke-width="1.3" marker-end="url(#qfarr)"/>
+    <text x="475" y="275" font-size="10" fill="#444">read 0.25 S</text>
+
+    <!-- arrow: X → Fused (down) -->
+    <line x1="685" y1="148" x2="660" y2="395" stroke="#444" stroke-width="1.3" marker-end="url(#qfarr)"/>
+    <text x="690" y="275" font-size="10" fill="#444">read X</text>
+
+    <!-- arrow: Fused → Y (up) -->
+    <line x1="715" y1="395" x2="745" y2="148" stroke="#444" stroke-width="1.3" marker-end="url(#qfarr)"/>
+    <text x="745" y="275" font-size="10" fill="#444">write Y</text>
+
+    <!-- summary -->
+    <text x="620" y="498" text-anchor="middle" font-size="11" font-weight="600" fill="#333">Weight traffic:</text>
+    <text x="620" y="518" text-anchor="middle" font-size="14" font-weight="700" fill="#3a7d44">0.25 S</text>
+    <text x="620" y="538" text-anchor="middle" font-size="11" fill="#3a7d44" font-style="italic">4× faster than plain FP16</text>
+  </g>
+</svg>
